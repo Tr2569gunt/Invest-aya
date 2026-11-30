@@ -130,7 +130,7 @@
 
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script>
-    const LIFF_ID = "2009633816-59ZkVcnJ";
+    const LIFF_ID = "2002208701-rjtT0HMx";
     const xurl = "https://script.google.com/macros/s/AKfycbxazju0jAZiGRQ0j1IEBvl0WBc2vvy15j-JfEsb37vbZT7OVtdyY0C-MJfl7sH7vQA40A/exec";
 
     function utf8_to_b64(str) {
