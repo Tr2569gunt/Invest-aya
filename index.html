@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=0,viewport-fit=cover">
-  <title>CHATRI AYA - SHARE IMAGE</title>
+  <title>CHATRI AYA</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.0-beta1/dist/css/bootstrap.min.css" rel="stylesheet">
   <style>
-    body { padding: 20px; background-color: #f8f9fa; }
+    body { padding: 20px; }
     #previewArea {
       border: 1px solid #ddd;
       border-radius: 16px;
       padding: 12px;
       background: #f5f7fb;
-      min-height: 450px;
+      min-height: 420px;
       max-width: 380px;
       overflow: auto;
     }
@@ -25,17 +25,19 @@
     }
     .flex-hero img { width: 100%; display: block; }
     .section { padding: 12px; }
-    .t-md { font-size: 16px; }
-    .loading-overlay {
-      display: none;
-      position: fixed;
-      top: 0; left: 0;
-      width: 100%; height: 100%;
-      background: rgba(255,255,255,0.8);
-      z-index: 9999;
-      justify-content: center;
-      align-items: center;
-    }
+    .flex-footer { border-top: 1px solid #eee; }
+    .box { display: flex; gap: 8px; }
+    .box.vertical { flex-direction: column; }
+    .box.horizontal { flex-direction: row; align-items: center; }
+    .box.baseline { flex-direction: row; align-items: baseline; }
+    .text { word-break: break-word; line-height: 1.4; }
+    .t-xs{font-size:12px;} .t-sm{font-size:14px;} .t-md{font-size:16px;}
+    .t-lg{font-size:18px;} .t-xl{font-size:20px;} .t-xxl{font-size:22px;}
+    .btn-flex { display:inline-block; padding:10px 14px; border-radius:10px; text-decoration:none; border:1px solid #0d6efd; color:#0d6efd; }
+    .btn-flex.primary { background:#0d6efd; color:#fff; border-color:#0d6efd; }
+    .btn-flex.link { border: none; padding: 0; color:#0d6efd; }
+    .sep { border-top:1px solid #e5e7eb; margin:6px 0; }
+    .icon { width: 20px; height: 20px; display:inline-block; }
     .help-note {
       font-size: 12px;
       color: #6c757d;
@@ -43,23 +45,38 @@
       display: block;
       line-height: 1.45;
     }
+    #shareForwardOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.95);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
   </style>
 </head>
 <body>
-
-  <div id="loader" class="loading-overlay">
-    <div class="spinner-border text-primary"></div>
-    <span class="ms-2">กำลังโหลดข้อมูล...</span>
+  <div id="shareForwardOverlay">
+    <div>
+      <div class="spinner-border text-success mb-3" id="shareForwardSpinner" role="status"></div>
+      <h5 id="shareForwardStatus">กำลังเตรียม Flex Message เพื่อแชร์ต่อ...</h5>
+      <button type="button" class="btn btn-success btn-lg mt-3" id="btnTriggerForward" style="display:none;">
+        เลือกเพื่อน / กลุ่มเพื่อแชร์ต่อ
+      </button>
+    </div>
   </div>
 
-  <div class="container-fluid">
-    <div class="row g-4">
-      <div class="col-md-7">
-        <h4 class="mb-3">CHATRI SHARE_IMAGE</h4>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <h4>Flex Form</h4>
 
-        <div class="mb-3">
-          <label class="form-label">JSON Flex Message (แก้ไข URL รูปและลิงก์ได้ที่นี่)</label>
-          <textarea class="form-control" id="flexjson" rows="15" style="font-family: monospace; font-size: 13px;">{
+      <div class="mb-2">
+        <label for="flexjson" class="form-label">JSON</label>
+        <a href="https://developers.line.biz/flex-simulator" target="_blank" class="link-info ms-2">FLEX MESSAGE SIMULATOR</a>
+        <textarea class="form-control" id="flexjson" name="flexjson" rows="16">{
   "type": "bubble",
   "size": "giga",
   "hero": {
@@ -74,444 +91,547 @@
     }
   }
 }</textarea>
-        </div>
-
-        <div class="mb-3">
-          <label class="form-label">ข้อความแจ้งเตือน (Alt Text)</label>
-          <input type="text" class="form-control" id="altText" placeholder="ข้อความนี้จะถูกบันทึกไปพร้อมกับลิงก์">
-        </div>
-
-        <div class="mb-3">
-          <label for="flexMode" class="form-label">โหมดการส่ง</label>
-          <select class="form-select" id="flexMode">
-            <option value="single" selected>แบบเดิม (Bubble)</option>
-            <option value="carousel">แบบ Carousel</option>
-          </select>
-        </div>
-
-        <div class="mb-3" id="carouselCountWrap" style="display:none;">
-          <label for="carouselCount" class="form-label">จำนวน Bubble ใน Carousel</label>
-          <input type="number" class="form-control" id="carouselCount" value="2" min="2" max="12">
-          <small class="help-note">ใช้เมื่อไม่ได้กรอก URL หลายรูปด้านล่าง ระบบจะ clone bubble เดิมตามจำนวนนี้</small>
-        </div>
-
-        <div class="mb-3" id="carouselImagesWrap" style="display:none;">
-          <label for="carouselImages" class="form-label">URL รูปภาพสำหรับ Carousel (1 บรรทัด = 1 รูป)</label>
-          <textarea class="form-control" id="carouselImages" rows="6" placeholder="https://example.com/1.jpg&#10;https://example.com/2.jpg&#10;https://example.com/3.jpg"></textarea>
-          <small class="help-note">ถ้ากรอกหลายรูป ระบบจะสร้าง Bubble ตามจำนวนรูป และแทนที่ hero.url ของแต่ละ Bubble ให้อัตโนมัติ</small>
-        </div>
-
-        <div class="mb-3" id="carouselLinksWrap" style="display:none;">
-          <label for="carouselLinks" class="form-label">ลิงก์คลิกของแต่ละ Bubble (1 บรรทัด = 1 ลิงก์)</label>
-          <textarea class="form-control" id="carouselLinks" rows="6" placeholder="https://your-link.com/a&#10;https://your-link.com/b&#10;https://your-link.com/c"></textarea>
-          <small class="help-note">ถ้าไม่กรอก ระบบจะใช้ URL รูปภาพของแต่ละ Bubble เป็นลิงก์คลิกแทน</small>
-        </div>
-
-        <div class="input-group mb-4">
-          <input type="text" class="form-control" id="demo" readonly placeholder="URL สำหรับแชร์จะปรากฏที่นี่">
-          <button class="btn btn-outline-primary" type="button" onclick="copyUrl()">Copy URL</button>
-        </div>
-
-        <div class="d-grid gap-2 d-md-flex">
-          <button class="btn btn-success px-4" onclick="saveShare()">1. บันทึกและสร้างลิงก์ (Save)</button>
-          <button class="btn btn-primary px-4" onclick="sendShare()">2. ส่งให้เพื่อน (Share)</button>
-          <button class="btn btn-secondary" onclick="previewFlex()">ดูตัวอย่าง (Preview)</button>
-        </div>
       </div>
 
-      <div class="col-md-5">
-        <h4 class="mb-3">Preview</h4>
-        <div id="previewArea">
-          <p class="text-muted text-center mt-5">กรุณากดปุ่ม Preview เพื่อดูผลลัพธ์</p>
-        </div>
+      <div class="mb-2">
+        <label for="altText" class="form-label">altText</label>
+        <input type="text" class="form-control" id="altText" placeholder="ข้อความสั้น ๆ ที่จะแสดงแทน Flex Message">
       </div>
+
+      <div class="mb-2">
+        <label for="flexMode" class="form-label">โหมดการส่ง</label>
+        <select class="form-select" id="flexMode">
+          <option value="single" selected>แบบเดิม (Bubble)</option>
+          <option value="carousel">แบบ Carousel</option>
+        </select>
+      </div>
+
+      <div class="mb-2" id="carouselCountWrap" style="display:none;">
+        <label for="carouselCount" class="form-label">จำนวน Bubble ใน Carousel</label>
+        <input type="number" class="form-control" id="carouselCount" value="2" min="2" max="12">
+        <small class="help-note">ใช้เมื่อไม่ได้กรอก URL หลายรูปด้านล่าง ระบบจะ clone bubble เดิมตามจำนวนนี้</small>
+      </div>
+
+      <div class="mb-2" id="carouselImagesWrap" style="display:none;">
+        <label for="carouselImages" class="form-label">URL รูปภาพสำหรับ Carousel (1 บรรทัด = 1 รูป)</label>
+        <textarea class="form-control" id="carouselImages" rows="4" placeholder="https://example.com/1.jpg&#10;https://example.com/2.jpg"></textarea>
+        <small class="help-note">ถ้ากรอกหลายรูป ระบบจะสร้าง Bubble ตามจำนวนรูป และแทนที่ hero.url ของแต่ละ Bubble ให้อัตโนมัติ</small>
+      </div>
+
+      <div class="mb-2" id="carouselLinksWrap" style="display:none;">
+        <label for="carouselLinks" class="form-label">ลิงก์คลิกของแต่ละ Bubble (1 บรรทัด = 1 ลิงก์)</label>
+        <textarea class="form-control" id="carouselLinks" rows="4" placeholder="https://your-link.com/a&#10;https://your-link.com/b"></textarea>
+        <small class="help-note">ถ้าไม่กรอก ระบบจะใช้ URL รูปภาพของแต่ละ Bubble เป็นลิงก์คลิกแทน</small>
+      </div>
+
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" id="includeShareBtn" checked>
+        <label class="form-check-label" for="includeShareBtn">แนบปุ่ม "แชร์ต่อ" ใน Flex ให้ผู้รับแชร์ต่อได้</label>
+      </div>
+
+      <div class="input-group mb-3">
+        <input type="text" class="form-control" id="demo" placeholder="Ctrl+C > Copy liff url.">
+        <button class="btn btn-outline-secondary" type="button" id="btnCopy">Copy</button>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-success" id="btnSave">Save liff</button>
+        <button type="button" class="btn btn-success" id="btnSend">Share Target Picker</button>
+        <button type="button" class="btn btn-warning" id="btnPreview">Preview Flex</button>
+      </div>
+      <small class="text-muted d-block mt-2">* ปุ่ม Preview จะเรนเดอร์จาก JSON ที่อยู่ในช่อง textarea ตามโหมดที่เลือก</small>
+    </div>
+
+    <div class="col-md-6">
+      <h4>Preview</h4>
+      <div id="previewArea"><p class="text-muted">ยังไม่มี preview</p></div>
     </div>
   </div>
 
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script>
     const LIFF_ID = "2002208701-rjtT0HMx";
-    const xurl = "https://script.google.com/macros/s/AKfycbxazju0jAZiGRQ0j1IEBvl0WBc2vvy15j-JfEsb37vbZT7OVtdyY0C-MJfl7sH7vQA40A/exec";
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxazju0jAZiGRQ0j1IEBvl0WBc2vvy15j-JfEsb37vbZT7OVtdyY0C-MJfl7sH7vQA40A/exec";
 
-    function utf8_to_b64(str) {
-      return window.btoa(unescape(encodeURIComponent(str)));
-    }
-
-    function b64_to_utf8(str) {
-      return decodeURIComponent(escape(window.atob(str)));
+    function isValidHttpsUri(url) {
+      return typeof url === "string" && /^https:\/\//i.test(url.trim());
     }
 
     function deepClone(obj) {
       return JSON.parse(JSON.stringify(obj));
     }
 
-    function getMode() {
-      return document.getElementById('flexMode')?.value || 'single';
+    function mapTextSize(size) {
+      const m = { xs:"t-xs", sm:"t-sm", md:"t-md", lg:"t-lg", xl:"t-xl", xxl:"t-xxl" };
+      return m[size] || "t-md";
     }
 
-    function getCarouselCount() {
-      const n = parseInt(document.getElementById('carouselCount')?.value || '2', 10);
-      if (isNaN(n)) return 2;
-      return Math.max(2, Math.min(12, n));
+    function mapSpacing(sp) {
+      const m = { none:"0px", xs:"4px", sm:"6px", md:"8px", lg:"12px", xl:"16px", xxl:"20px" };
+      return m[sp] || "8px";
     }
 
-    function getJsonFromTextarea() {
-      const raw = document.getElementById('flexjson').value.trim();
-      try {
-        return JSON.parse(raw);
-      } catch {
-        throw new Error('JSON ไม่ถูกต้อง');
+    function objFit(mode) {
+      return mode === "contain" ? "contain" : "cover";
+    }
+
+    function applyCommonStyle(el, node) {
+      if (!node) return;
+      if (node.margin) el.style.marginTop = mapSpacing(node.margin);
+      if (node.backgroundColor) el.style.backgroundColor = node.backgroundColor;
+      if (node.color) el.style.color = node.color;
+      if (node.align) el.style.textAlign = node.align;
+      if (node.gravity === "center") el.style.alignSelf = "center";
+      if (node.gravity === "bottom") el.style.alignSelf = "flex-end";
+      if (node.action && node.action.type === "uri" && isValidHttpsUri(node.action.uri)) {
+        el.style.cursor = "pointer";
+        el.addEventListener("click", () => window.open(node.action.uri, "_blank"));
       }
     }
 
-    function getTextareaLines(id) {
-      const raw = document.getElementById(id)?.value || '';
-      return raw
-        .split('\n')
+    function getMode() {
+      return document.getElementById("flexMode").value || "single";
+    }
+
+    function getCarouselCount() {
+      const n = parseInt(document.getElementById("carouselCount").value || "2", 10);
+      return isNaN(n) ? 2 : Math.max(2, Math.min(12, n));
+    }
+
+    function getLines(id) {
+      return (document.getElementById(id).value || "")
+        .split("\n")
         .map(s => s.trim())
         .filter(Boolean);
     }
 
-    function getCarouselImageUrls() {
-      return getTextareaLines('carouselImages');
+    function getJsonFromTextarea() {
+      return JSON.parse(document.getElementById("flexjson").value.trim());
     }
 
-    function getCarouselClickUrls() {
-      return getTextareaLines('carouselLinks');
-    }
+    function appendShareButtonToContents(contents, shareUrl) {
+      if (!contents || !isValidHttpsUri(shareUrl)) return contents;
+      const cloned = deepClone(contents);
+      const cleanUri = shareUrl.trim();
+      const shareButton = {
+        type: "button",
+        style: "primary",
+        height: "sm",
+        action: { type: "uri", label: "แชร์ต่อ", uri: cleanUri }
+      };
 
-    function ensureHeroExists(cloned) {
-      if (!cloned.hero) {
-        cloned.hero = {
-          type: 'image',
-          url: '',
-          size: 'full',
-          aspectRatio: '1:1',
-          aspectMode: 'cover',
-          action: {
-            type: 'uri',
-            uri: ''
-          }
-        };
+      function addBtn(bubble) {
+        if (!bubble || bubble.type !== "bubble") return;
+        if (!bubble.footer) {
+          bubble.footer = { type: "box", layout: "vertical", spacing: "sm", contents: [shareButton] };
+        } else if (bubble.footer.type === "box") {
+          bubble.footer.contents = bubble.footer.contents || [];
+          const exists = bubble.footer.contents.some(x => x && x.type === "button" && x.action && x.action.uri === cleanUri);
+          if (!exists) bubble.footer.contents.push(shareButton);
+        } else {
+          bubble.footer = { type: "box", layout: "vertical", spacing: "sm", contents: [bubble.footer, shareButton] };
+        }
       }
 
-      if (cloned.hero.type !== 'image') {
-        cloned.hero.type = 'image';
-      }
-
-      if (!cloned.hero.action || cloned.hero.action.type !== 'uri') {
-        cloned.hero.action = {
-          type: 'uri',
-          uri: ''
-        };
-      }
-
-      return cloned;
-    }
-
-    function setBubbleImageAndLink(bubble, imageUrl, clickUrl) {
-      const cloned = ensureHeroExists(deepClone(bubble));
-      cloned.hero.url = imageUrl;
-      cloned.hero.action.uri = clickUrl || imageUrl;
+      if (cloned.type === "bubble") addBtn(cloned);
+      else if (cloned.type === "carousel" && Array.isArray(cloned.contents)) cloned.contents.forEach(addBtn);
       return cloned;
     }
 
     function normalizeFlexContentsByMode(json) {
       const mode = getMode();
       let base = deepClone(json);
+      if (base.type === "flex" && base.contents) base = base.contents;
 
-      if (base.type === 'flex' && base.contents) {
-        base = base.contents;
+      if (mode === "single") {
+        if (base.type === "carousel") return (base.contents && base.contents.length) ? base.contents[0] : null;
+        return base.type === "bubble" ? base : null;
       }
 
-      if (mode === 'single') {
-        if (base.type === 'carousel') {
-          return (base.contents && base.contents.length) ? base.contents[0] : null;
-        }
-        if (base.type === 'bubble') {
-          return base;
-        }
-        return null;
-      }
-
-      if (mode === 'carousel') {
-        if (base.type === 'carousel') {
-          return base;
-        }
-
-        if (base.type === 'bubble') {
-          const imageUrls = getCarouselImageUrls();
-          const clickUrls = getCarouselClickUrls();
+      if (mode === "carousel") {
+        if (base.type === "carousel") return base;
+        if (base.type === "bubble") {
+          const imgs = getLines("carouselImages");
+          const links = getLines("carouselLinks");
           const count = getCarouselCount();
           const arr = [];
 
-          if (imageUrls.length > 0) {
-            imageUrls.slice(0, 12).forEach((img, idx) => {
-              const clickUrl = clickUrls[idx] || img;
-              arr.push(setBubbleImageAndLink(base, img, clickUrl));
+          if (imgs.length > 0) {
+            imgs.slice(0, 12).forEach((img, idx) => {
+              const b = deepClone(base);
+              b.hero = b.hero || { type: "image", size: "full", aspectRatio: "1:1", aspectMode: "cover" };
+              b.hero.type = "image";
+              b.hero.url = img;
+              b.hero.action = { type: "uri", uri: links[idx] || img };
+              arr.push(b);
             });
           } else {
             for (let i = 0; i < count; i++) {
-              const cloned = deepClone(base);
-              if (cloned.hero && cloned.hero.type === 'image') {
-                const originalImg = cloned.hero.url || '';
-                const clickUrl = clickUrls[i] || (cloned.hero.action && cloned.hero.action.uri) || originalImg;
-                if (!cloned.hero.action || cloned.hero.action.type !== 'uri') {
-                  cloned.hero.action = { type: 'uri', uri: clickUrl };
-                } else {
-                  cloned.hero.action.uri = clickUrl;
-                }
+              const b = deepClone(base);
+              if (b.hero && b.hero.type === "image" && links[i]) {
+                b.hero.action = { type: "uri", uri: links[i] };
               }
-              arr.push(cloned);
+              arr.push(b);
             }
           }
-
-          return {
-            type: 'carousel',
-            contents: arr
-          };
+          return { type: "carousel", contents: arr };
         }
       }
-
       return null;
     }
 
-    function buildFlexMessageFromForm() {
-      const alt = document.getElementById("altText").value.trim() || "ส่งรูปภาพ";
+    function buildFlexMessageFromTextarea(customShareUrl) {
+      const alt = document.getElementById("altText").value.trim() || "Flex Preview";
       let parsed;
-
       try {
         parsed = getJsonFromTextarea();
       } catch {
         return "failed";
       }
+      const converted = normalizeFlexContentsByMode(parsed);
+      if (!converted) return "failed";
 
-      const contents = normalizeFlexContentsByMode(parsed);
-      if (!contents) return "failed";
+      const includeShare = document.getElementById("includeShareBtn").checked;
+      const shareUrl = customShareUrl || document.getElementById("demo").value.trim();
+      const finalContents = (includeShare && isValidHttpsUri(shareUrl))
+        ? appendShareButtonToContents(converted, shareUrl)
+        : converted;
 
-      return {
-        type: "flex",
-        altText: alt,
-        contents: contents
-      };
+      return { type: "flex", altText: alt, contents: finalContents };
     }
 
-    function updateModeUI() {
-      const modeEl = document.getElementById('flexMode');
-      const countWrap = document.getElementById('carouselCountWrap');
-      const imagesWrap = document.getElementById('carouselImagesWrap');
-      const linksWrap = document.getElementById('carouselLinksWrap');
-
-      if (!modeEl || !countWrap || !imagesWrap || !linksWrap) return;
-
-      const isCarousel = modeEl.value === 'carousel';
-      countWrap.style.display = isCarousel ? 'block' : 'none';
-      imagesWrap.style.display = isCarousel ? 'block' : 'none';
-      linksWrap.style.display = isCarousel ? 'block' : 'none';
-    }
-
-    function bindEvents() {
-      let t = null;
-
-      document.getElementById('flexjson').addEventListener('input', () => {
-        clearTimeout(t);
-        t = setTimeout(previewFlex, 300);
-      });
-
-      document.getElementById('flexMode').addEventListener('change', function() {
-        updateModeUI();
-        previewFlex();
-      });
-
-      document.getElementById('carouselCount').addEventListener('input', function() {
-        if (getMode() === 'carousel') previewFlex();
-      });
-
-      document.getElementById('carouselImages').addEventListener('input', function() {
-        if (getMode() === 'carousel') previewFlex();
-      });
-
-      document.getElementById('carouselLinks').addEventListener('input', function() {
-        if (getMode() === 'carousel') previewFlex();
-      });
-    }
-
-    async function main() {
-      updateModeUI();
-      bindEvents();
-
-      try {
-        await liff.init({ liffId: LIFF_ID });
-        if (!liff.isLoggedIn()) {
-          liff.login();
-          return;
+    function renderComponent(node, isHero) {
+      if (!node) return document.createDocumentFragment();
+      switch (node.type) {
+        case "box": {
+          const d = document.createElement("div");
+          d.className = "box " + (node.layout || "vertical");
+          applyCommonStyle(d, node);
+          (node.contents || []).forEach(ch => d.appendChild(renderComponent(ch, false)));
+          return d;
         }
-
-        const urlParams = new URLSearchParams(window.location.search);
-        const flexId = urlParams.get('flexid');
-
-        if (flexId) {
-          showLoader(true);
-          try {
-            const response = await fetch(`${xurl}?flexid=${flexId}`);
-            const data = await response.json();
-            if (data && data.desc) {
-              document.getElementById('flexjson').value = b64_to_utf8(data.desc);
-
-              if (data.alt) {
-                document.getElementById('altText').value = data.alt;
-              }
-
-              if (data.mode) {
-                document.getElementById('flexMode').value = data.mode;
-                updateModeUI();
-              }
-
-              previewFlex();
-            }
-          } catch (e) {
-            console.error("ดึงข้อมูลไม่สำเร็จ:", e);
-          }
-          showLoader(false);
-        } else {
-          previewFlex();
+        case "text": {
+          const t = document.createElement("div");
+          t.className = "text " + mapTextSize(node.size);
+          t.textContent = node.text != null ? node.text : "";
+          if (node.weight === "bold") t.style.fontWeight = "700";
+          if (node.wrap === true) t.style.whiteSpace = "normal";
+          else t.style.whiteSpace = "nowrap";
+          if (node.decoration === "underline") t.style.textDecoration = "underline";
+          applyCommonStyle(t, node);
+          return t;
         }
-      } catch (err) {
-        console.error("LIFF Init Error:", err);
-      }
-    }
-
-    async function saveShare() {
-      const msg = buildFlexMessageFromForm();
-      if (msg === "failed") {
-        alert("JSON ไม่ถูกต้อง");
-        return;
-      }
-
-      const salt = document.getElementById("altText").value.trim();
-      const sflex = JSON.stringify(msg.contents, null, 2);
-
-      showLoader(true);
-
-      const code = utf8_to_b64(sflex);
-      const lid = "id" + Date.now();
-      const shareUrl = `https://liff.line.me/${LIFF_ID}/?flexid=${lid}`;
-      document.getElementById("demo").value = shareUrl;
-
-      try {
-        await fetch(xurl, {
-          method: "POST",
-          body: JSON.stringify({
-            lid: lid,
-            desc: code,
-            alt: salt,
-            mode: getMode(),
-            flexType: msg.contents.type || ''
-          }),
-          headers: { "Content-Type": "text/plain;charset=utf-8" }
-        });
-        alert("บันทึกข้อมูลและ Alt Text เรียบร้อย!");
-      } catch (e) {
-        console.error(e);
-        alert("บันทึกล้มเหลว");
-      }
-
-      showLoader(false);
-    }
-
-    async function sendShare() {
-      const msg = buildFlexMessageFromForm();
-      if (msg === "failed") {
-        alert("JSON ไม่ถูกต้อง");
-        return;
-      }
-
-      try {
-        const result = await liff.shareTargetPicker([msg]);
-        if (result) {
-          alert("ส่งรูปภาพเรียบร้อยแล้ว!");
-        } else {
-          alert("ShareTargetPicker ถูกยกเลิก");
+        case "image": {
+          const c = document.createElement("div");
+          if (isHero) c.className = "flex-hero";
+          const img = document.createElement("img");
+          img.src = node.url || "";
+          img.loading = "lazy";
+          img.style.width = "100%";
+          img.style.objectFit = objFit(node.aspectMode);
+          applyCommonStyle(img, node);
+          c.appendChild(img);
+          return c;
         }
-      } catch (e) {
-        console.error(e);
-        alert("JSON ไม่ถูกต้อง หรือลืมเปิดสิทธิ์ Share Target Picker");
-      }
-    }
-
-    function copyUrl() {
-      const copyText = document.getElementById("demo");
-      if (!copyText.value) {
-        alert("กรุณากด Save ก่อน");
-        return;
-      }
-      copyText.select();
-      document.execCommand("copy");
-      alert("คัดลอกลิงก์เรียบร้อย");
-    }
-
-    function showLoader(show) {
-      document.getElementById('loader').style.display = show ? 'flex' : 'none';
-    }
-
-    function previewFlex() {
-      const preview = document.getElementById('previewArea');
-      try {
-        const msg = buildFlexMessageFromForm();
-        if (msg === "failed") {
-          throw new Error("JSON รูปแบบไม่ถูกต้อง");
+        case "button": {
+          const a = document.createElement("a");
+          a.textContent = (node.action && node.action.label) ? node.action.label : (node.label || "Button");
+          a.href = (node.action && node.action.uri) ? node.action.uri : "javascript:void(0)";
+          a.target = "_blank";
+          const st = (node.style || "secondary").toLowerCase();
+          a.className = "btn-flex " + (st === "primary" ? "primary" : (st === "link" ? "link" : ""));
+          applyCommonStyle(a, node);
+          return a;
         }
-
-        const contents = msg.contents;
-        preview.innerHTML = '';
-
-        if (contents.type === 'bubble') {
-          preview.appendChild(renderBubble(contents));
-        } else if (contents.type === 'carousel') {
-          contents.contents.forEach(b => preview.appendChild(renderBubble(b)));
-        } else {
-          preview.innerHTML = `<p class="text-danger">JSON รูปแบบไม่ถูกต้อง</p>`;
+        case "separator": {
+          const hr = document.createElement("div");
+          hr.className = "sep";
+          applyCommonStyle(hr, node);
+          return hr;
         }
-      } catch (e) {
-        preview.innerHTML = `<p class="text-danger">JSON รูปแบบไม่ถูกต้อง</p>`;
+        case "spacer": {
+          const sp = document.createElement("div");
+          const map = { xs:4, sm:6, md:8, lg:12, xl:16, xxl:20 };
+          sp.style.height = (map[node.size] || 8) + "px";
+          return sp;
+        }
+        case "filler": {
+          const f = document.createElement("div");
+          f.style.flex = "1 1 auto";
+          return f;
+        }
+        case "icon": {
+          const i = document.createElement("img");
+          i.className = "icon";
+          i.src = node.url || "";
+          return i;
+        }
+        default: {
+          const pre = document.createElement("pre");
+          pre.textContent = "[unsupported " + node.type + "]";
+          pre.style.fontSize = "12px";
+          pre.style.color = "#999";
+          return pre;
+        }
       }
     }
 
     function renderBubble(bubble) {
-      const wrap = document.createElement('div');
-      wrap.className = 'flex-bubble';
-
-      if (bubble.hero) wrap.appendChild(renderImg(bubble.hero));
-
-      if (bubble.body) {
-        const sec = document.createElement('div');
-        sec.className = 'section';
-
-        let txt = 'Flex Message';
-        if (bubble.body.contents && bubble.body.contents[0] && bubble.body.contents[0].text) {
-          txt = bubble.body.contents[0].text;
-        }
-
-        sec.innerHTML = `<div class="t-md"><b>${txt || ''}</b></div>`;
+      const wrap = document.createElement("div");
+      wrap.className = "flex-bubble";
+      if (bubble.hero) wrap.appendChild(renderComponent(bubble.hero, true));
+      if (bubble.header) {
+        const sec = document.createElement("div");
+        sec.className = "section";
+        sec.appendChild(renderComponent(bubble.header, false));
         wrap.appendChild(sec);
       }
-
+      if (bubble.body) {
+        const sec = document.createElement("div");
+        sec.className = "section";
+        sec.appendChild(renderComponent(bubble.body, false));
+        wrap.appendChild(sec);
+      }
+      if (bubble.footer) {
+        const sec = document.createElement("div");
+        sec.className = "section flex-footer";
+        sec.appendChild(renderComponent(bubble.footer, false));
+        wrap.appendChild(sec);
+      }
       return wrap;
     }
 
-    function renderImg(node) {
-      const div = document.createElement('div');
-      div.className = 'flex-hero';
-
-      const img = document.createElement('img');
-      img.src = node.url;
-      img.style.aspectRatio = node.aspectRatio ? node.aspectRatio.replace(':', '/') : 'auto';
-
-      div.appendChild(img);
-      return div;
+    function renderPreview(showError) {
+      const preview = document.getElementById("previewArea");
+      try {
+        const msg = buildFlexMessageFromTextarea(document.getElementById("demo").value.trim() || null);
+        if (msg === "failed") throw new Error("รองรับเฉพาะ bubble / carousel หรือ message.type=\"flex\"");
+        preview.innerHTML = "";
+        const c = msg.contents;
+        if (c.type === "carousel") {
+          (c.contents || []).forEach(b => preview.appendChild(renderBubble(b)));
+        } else {
+          preview.appendChild(renderBubble(c));
+        }
+      } catch (err) {
+        preview.innerHTML = showError
+          ? "<p class=\"text-danger\">" + (err.message || "JSON ไม่ถูกต้อง") + "</p>"
+          : "<p class=\"text-muted\">พิมพ์/วาง JSON แล้วกด Preview</p>";
+      }
     }
 
-    main();
+    async function postToSheet(payload) {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
+    async function saveShare() {
+      const lid = "lid" + Date.now();
+      const shareUrl = "https://liff.line.me/" + LIFF_ID + "/?flexid=" + lid;
+      document.getElementById("demo").value = shareUrl;
+      document.getElementById("includeShareBtn").checked = true;
+
+      const msg = buildFlexMessageFromTextarea(shareUrl);
+      if (msg === "failed") {
+        alert("JSON ไม่ถูกต้อง");
+        return null;
+      }
+      renderPreview(true);
+
+      const sflex = JSON.stringify(msg.contents);
+      const code = window.btoa(unescape(encodeURIComponent(sflex)));
+      const payload = {
+        lid: lid,
+        desc: code,
+        alt: msg.altText,
+        mode: getMode(),
+        flexType: (msg.contents && msg.contents.type) || ""
+      };
+
+      try {
+        const jsonResponse = await postToSheet(payload);
+        alert("บันทึกแล้ว: " + (jsonResponse.lid || jsonResponse.desc || lid));
+        return msg;
+      } catch (err) {
+        console.error(err);
+        alert("บันทึกไม่สำเร็จ: " + (err.message || err));
+        return null;
+      }
+    }
+
+    async function sendShare() {
+      let currentUrl = document.getElementById("demo").value.trim();
+      let msg;
+      if (document.getElementById("includeShareBtn").checked && !isValidHttpsUri(currentUrl)) {
+        msg = await saveShare();
+      } else {
+        msg = buildFlexMessageFromTextarea(currentUrl || null);
+      }
+      if (!msg || msg === "failed") {
+        alert("JSON ไม่ถูกต้อง");
+        return;
+      }
+      try {
+        const result = await liff.shareTargetPicker([msg]);
+        if (result) alert("[" + result.status + "] Message sent!");
+        else alert("ShareTargetPicker ถูกยกเลิก");
+      } catch (e) {
+        console.error(e);
+        alert("แชร์ไม่สำเร็จ: " + (e.message || e));
+      }
+    }
+
+    function copyUrl() {
+      const el = document.getElementById("demo");
+      el.select();
+      document.execCommand("copy");
+      alert("Copied URL: " + el.value);
+    }
+
+    function updateModeUI() {
+      const isCarousel = document.getElementById("flexMode").value === "carousel";
+      document.getElementById("carouselCountWrap").style.display = isCarousel ? "block" : "none";
+      document.getElementById("carouselImagesWrap").style.display = isCarousel ? "block" : "none";
+      document.getElementById("carouselLinksWrap").style.display = isCarousel ? "block" : "none";
+    }
+
+    function extractFlexId() {
+      const params = new URLSearchParams(window.location.search);
+      let id = params.get("flexid");
+
+      if (!id) {
+        const liffState = params.get("liff.state");
+        if (liffState) {
+          const match = liffState.match(/[?&]flexid=([^&]+)/i) || liffState.match(/flexid=([^&]+)/i);
+          if (match && match[1]) {
+            id = decodeURIComponent(match[1]);
+          }
+        }
+      }
+
+      return id ? id.trim() : "";
+    }
+
+    async function handleIncomingFlexId(flexid) {
+      const formRow = document.querySelector(".row.g-3");
+      const overlay = document.getElementById("shareForwardOverlay");
+      const statusEl = document.getElementById("shareForwardStatus");
+      const spinnerEl = document.getElementById("shareForwardSpinner");
+      const triggerBtn = document.getElementById("btnTriggerForward");
+
+      if (formRow) formRow.style.display = "none";
+      overlay.style.display = "flex";
+      spinnerEl.style.display = "inline-block";
+      triggerBtn.style.display = "none";
+      statusEl.textContent = "กำลังโหลดข้อมูล Flex เพื่อแชร์ต่อ...";
+
+      try {
+        const res = await fetch(APPS_SCRIPT_URL + "?flexid=" + encodeURIComponent(flexid), {
+          method: "GET",
+          cache: "no-store"
+        });
+        const data = await res.json();
+        if (!data || data.error || !data.desc) {
+          throw new Error((data && data.error) || "ไม่พบข้อมูล Flex");
+        }
+        const cleanBase64 = String(data.desc).replace(/\s+/g, "");
+        const decodedJsonStr = decodeURIComponent(escape(window.atob(cleanBase64)));
+        const contents = JSON.parse(decodedJsonStr);
+        const flexMsg = {
+          type: "flex",
+          altText: data.alt || "แชร์ Flex Message",
+          contents: contents
+        };
+
+        if (!liff.isApiAvailable("shareTargetPicker")) {
+          throw new Error("อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับ Share Target Picker");
+        }
+
+        const runPicker = async () => {
+          statusEl.textContent = "กรุณาเลือกเพื่อนหรือกลุ่มที่ต้องการแชร์ต่อ";
+          const result = await liff.shareTargetPicker([flexMsg]);
+          if (liff.isInClient()) {
+            liff.closeWindow();
+            return;
+          }
+          if (result && result.status === "ok") {
+            statusEl.textContent = "แชร์ต่อสำเร็จแล้ว";
+            triggerBtn.textContent = "แชร์ต่ออีกครั้ง";
+          } else {
+            statusEl.textContent = "ยกเลิกการแชร์";
+          }
+        };
+
+        if (liff.isInClient()) {
+          await runPicker();
+        } else {
+          spinnerEl.style.display = "none";
+          statusEl.textContent = "พร้อมแชร์ต่อแล้ว กดปุ่มด้านล่างเพื่อเลือกเพื่อนหรือกลุ่ม";
+          triggerBtn.style.display = "inline-block";
+          triggerBtn.onclick = async () => {
+            try {
+              await runPicker();
+            } catch (pickerErr) {
+              console.error("Picker error:", pickerErr);
+              alert("เปิดหน้าต่างแชร์ไม่สำเร็จ: " + (pickerErr.message || pickerErr.code || JSON.stringify(pickerErr)));
+            }
+          };
+        }
+      } catch (err) {
+        console.error(err);
+        alert("ไม่สามารถโหลด Flex เพื่อแชร์ต่อได้: " + (err.message || err.code || JSON.stringify(err)));
+        overlay.style.display = "none";
+        if (formRow) formRow.style.display = "";
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const flexid = extractFlexId();
+      const formRow = document.querySelector(".row.g-3");
+      const overlay = document.getElementById("shareForwardOverlay");
+
+      if (flexid) {
+        if (formRow) formRow.style.display = "none";
+        overlay.style.display = "flex";
+      }
+
+      updateModeUI();
+      renderPreview(false);
+
+      document.getElementById("btnSave").addEventListener("click", saveShare);
+      document.getElementById("btnSend").addEventListener("click", sendShare);
+      document.getElementById("btnPreview").addEventListener("click", () => renderPreview(true));
+      document.getElementById("btnCopy").addEventListener("click", copyUrl);
+      document.getElementById("flexMode").addEventListener("change", () => {
+        updateModeUI();
+        renderPreview(false);
+      });
+      ["flexjson", "carouselCount", "carouselImages", "carouselLinks", "includeShareBtn", "demo"].forEach(id => {
+        document.getElementById(id).addEventListener("input", () => renderPreview(false));
+      });
+
+      try {
+        await liff.init({ liffId: LIFF_ID });
+        if (!liff.isLoggedIn() && (liff.isInClient() || flexid)) {
+          liff.login({ redirectUri: window.location.href });
+          return;
+        }
+        if (flexid) {
+          await handleIncomingFlexId(flexid);
+        }
+      } catch (e) {
+        console.error("LIFF init failed:", e);
+        if (flexid) {
+          overlay.style.display = "none";
+          if (formRow) formRow.style.display = "";
+        }
+      }
+    });
   </script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.0-beta1/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
